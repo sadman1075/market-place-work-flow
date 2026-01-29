@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  BUYER
+  SOLVER
+}
+
+enum ProjectStatus {
+  OPEN
+  ASSIGNED
+  COMPLETED
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum TaskStatus {
+  PENDING
+  INPROGRESS
+  SUBMITTED
+  COMPLETED
+}
+
+model User {
+  id       String   @id @default(uuid())
+  email    String   @unique
+  password String
+  role     UserRole @default(SOLVER)
+
+  admin  Admin?
+  buyer  Buyer?
+  solver Solver?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Admin {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  user      User     @relation(fields: [email], references: [email])
+  createdAt DateTime @default(now())
+}
+
+model Buyer {
+  id          String       @id @default(uuid())
+  name        String
+  email       String       @unique
+  user        User         @relation(fields: [email], references: [email])
+  projects    Project[]
+  createdAt   DateTime     @default(now())
+  submissions Submission[]
+}
+
+model Solver {
+  id          String           @id @default(uuid())
+  email       String           @unique
+  name        String
+  bio         String?
+  skills      String?
+  experience  Int?
+  user        User             @relation(fields: [email], references: [email])
+  requests    ProjectRequest[]
+  projects    Project[]        @relation("AssignedSolver")
+  submissions Submission[]
+
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id          String        @id @default(uuid())
+  title       String
+  description String
+  status      ProjectStatus @default(OPEN)
+
+  buyerId String
+  buyer   Buyer  @relation(fields: [buyerId], references: [id])
+
+  solverId String?
+  solver   Solver? @relation("AssignedSolver", fields: [solverId], references: [id])
+
+  requests ProjectRequest[]
+  tasks    Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProjectRequest {
+  id        String        @id @default(uuid())
+  projectId String
+  solverId  String
+  status    RequestStatus @default(PENDING)
+
+  project Project @relation(fields: [projectId], references: [id])
+  solver  Solver  @relation(fields: [solverId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, solverId])
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String
+  deadline    DateTime
+  status      TaskStatus @default(PENDING)
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+
+  submissions Submission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Submission {
+  id       String  @id @default(uuid())
+  fileUrl  String
+  accepted Boolean @default(false)
+
+  taskId   String
+  solverId String
+  buyerId  String?
+
+  task   Task   @relation(fields: [taskId], references: [id])
+  solver Solver @relation(fields: [solverId], references: [id])
+  buyer  Buyer? @relation(fields: [buyerId], references: [id])
+
+  createdAt DateTime @default(now())
+}
